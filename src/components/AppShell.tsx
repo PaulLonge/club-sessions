@@ -59,7 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-accent font-heading text-sm font-extrabold text-brand-accent-ink">
               {club ? club.name.replace(/[^A-Z]/g, "").slice(0, 2) || club.name.slice(0, 2) : "CS"}
             </span>
-            <span className="truncate font-heading text-[15px] font-bold sm:text-base">{club?.name ?? "Club Sessions"}</span>
+            <span className="line-clamp-2 font-heading text-sm leading-tight font-bold sm:line-clamp-1 sm:text-base">{club?.name ?? "Club Sessions"}</span>
           </Link>
           <nav className="ml-6 hidden items-center gap-1 md:flex">
             {tabs.map((t) => (
@@ -102,13 +102,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="truncate">
                 {me ? (
                   <>
-                    Viewing as <b>{me.name}</b> ({me.role === "admin" ? "club admin" : MEMBER_LABEL[me.memberType].toLowerCase()})
+                    Viewing as <b>{me.name}</b>
+                    <span className="hidden sm:inline"> ({me.role === "admin" ? "club admin" : MEMBER_LABEL[me.memberType].toLowerCase()})</span>
                   </>
                 ) : (
                   "Not signed in"
                 )}
               </span>
-              <button onClick={() => setSwitcher(true)} className="ml-auto shrink-0 font-semibold underline underline-offset-2">
+              <button onClick={() => setSwitcher(true)} className="-my-1.5 ml-auto shrink-0 px-1 py-2.5 font-semibold underline underline-offset-2">
                 Switch user
               </button>
             </div>
@@ -214,7 +215,7 @@ function Footer() {
             </Link>
           </p>
         </div>
-        <nav className="mt-4 flex flex-wrap gap-x-4 gap-y-2" aria-label="Legal">
+        <nav className="mt-3 flex flex-wrap gap-x-4 [&_a]:inline-block [&_a]:py-2" aria-label="Legal">
           <Link href="/legal/terms" className="hover:text-foreground">Booking terms</Link>
           <Link href="/legal/refunds" className="hover:text-foreground">Cancellations &amp; refunds</Link>
           <Link href="/legal/privacy" className="hover:text-foreground">Privacy</Link>

@@ -26,8 +26,14 @@ function SessionList() {
   const s = useApp()!;
   const club = s.club!;
   const me = currentUser(s);
-  const [seriesFilter, setSeriesFilter] = useState<string>("all");
+  // Remember the filter for this visit, so coming Back from a session keeps it.
+  const [seriesFilter, setFilter] = useState<string>(() => sessionStorage.getItem("cs-filter") ?? "all");
+  const setSeriesFilter = (id: string) => {
+    sessionStorage.setItem("cs-filter", id);
+    setFilter(id);
+  };
   const [showFull, setShowFull] = useState(true);
+  const [allWeeks, setAllWeeks] = useState(false);
 
   const sessions = useMemo(
     () =>
@@ -45,6 +51,7 @@ function SessionList() {
     }
     return [...map.entries()];
   }, [sessions]);
+  const shownWeeks = allWeeks ? weeks : weeks.slice(0, 4);
 
   const thisWeek = weekStart(todayISO());
   const isSunday = new Date().getDay() === 0;
@@ -52,15 +59,16 @@ function SessionList() {
     k === thisWeek ? "This week" : k === addDays(thisWeek, 7) ? (isSunday ? "This coming week" : "Next week") : `Week of ${fmtShortDate(k)}`;
 
   const activeSeries = s.series.filter((x) => x.active);
+  if (seriesFilter !== "all" && !activeSeries.some((x) => x.id === seriesFilter)) setFilter("all");
 
   return (
     <>
       <section className="relative mb-5 overflow-hidden rounded-3xl bg-primary p-5 text-primary-foreground sm:p-7">
-        <div aria-hidden className="absolute -top-10 -right-10 size-44 rounded-full bg-brand-accent opacity-90" />
-        <div aria-hidden className="absolute top-16 right-24 size-10 rounded-full bg-brand-accent opacity-60" />
+        <div aria-hidden className="absolute -top-14 -right-14 size-32 rounded-full bg-brand-accent opacity-90 sm:-top-10 sm:-right-10 sm:size-44" />
+        <div aria-hidden className="absolute top-16 right-24 hidden size-10 rounded-full bg-brand-accent opacity-60 sm:block" />
         <p className="relative text-xs font-semibold tracking-widest uppercase opacity-80">Book a session</p>
-        <h1 className="relative mt-1 max-w-[16ch] font-heading text-2xl leading-tight font-extrabold sm:text-3xl">{club.name}</h1>
-        {club.tagline && <p className="relative mt-2 max-w-md text-[15px] opacity-90">{club.tagline}</p>}
+        <h1 className="relative mt-1 max-w-[14ch] pr-6 sm:max-w-[16ch] sm:pr-0 font-heading text-2xl leading-tight font-extrabold sm:text-3xl">{club.name}</h1>
+        {club.tagline && <p className="relative mt-2 max-w-md pr-10 sm:pr-0 text-[15px] opacity-90">{club.tagline}</p>}
         {!me && (
           <div className="relative mt-4 flex flex-wrap gap-2">
             <Link href="/signup" className="inline-flex h-11 items-center rounded-lg bg-brand-accent px-4 text-sm font-semibold text-brand-accent-ink">
@@ -85,7 +93,7 @@ function SessionList() {
         ))}
       </div>
       <label className="mb-4 flex items-center justify-end gap-2 text-sm text-muted-foreground">
-        Show full sessions <Switch checked={showFull} onCheckedChange={setShowFull} />
+        Include full sessions <Switch checked={showFull} onCheckedChange={setShowFull} />
       </label>
 
       {weeks.length === 0 ? (
@@ -102,7 +110,7 @@ function SessionList() {
           }
         />
       ) : (
-        weeks.map(([k, list]) => (
+        shownWeeks.map(([k, list]) => (
           <section key={k} className="mb-6">
             <h2 className="mb-2 font-heading text-sm font-semibold tracking-wide text-muted-foreground uppercase">{weekLabel(k)}</h2>
             <div className="space-y-3">
@@ -118,6 +126,11 @@ function SessionList() {
             </div>
           </section>
         ))
+      )}
+      {!allWeeks && weeks.length > shownWeeks.length && (
+        <Button variant="outline" size="lg" className="w-full" onClick={() => setAllWeeks(true)}>
+          Show later weeks
+        </Button>
       )}
     </>
   );
@@ -156,6 +169,7 @@ function Welcome() {
               onClick={() => {
                 loadDemoClub();
                 toast.success("Berkshire Royals demo loaded");
+                window.scrollTo(0, 0);
                 router.push("/");
               }}
             >

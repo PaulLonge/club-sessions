@@ -255,7 +255,7 @@ export default function LegalPage() {
   const contact = club.email ? <a href={`mailto:${club.email}`}>{club.email}</a> : "the club committee";
   return (
     <>
-      <PageHeader back={{ href: "/info", label: "Info" }} title={doc.title} subtitle={`${club.name === "the club" ? "Club" : club.name} · last updated ${new Date().getFullYear()}`} />
+      <PageHeader back={{ href: "/info", label: "Info" }} title={doc.title} subtitle={`${club.name === "the club" ? "Club" : club.name} · template dated 13 December 2026`} />
       <p className="mb-5 rounded-xl bg-warning-soft p-3 text-sm text-warning">
         Template for the demo. The committee should check it against the club&apos;s own policies before going live. This isn&apos;t legal advice.
       </p>

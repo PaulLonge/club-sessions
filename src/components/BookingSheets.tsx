@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { BottomSheet, Pill } from "@/components/kit";
 import { fmtDate, fmtShortDate } from "@/lib/dates";
-import { cancelMyBooking, checkout, money, myBooking, quote, refundable, upcoming, useApp, type Quote } from "@/lib/store";
+import { cancelMyBooking, checkout, money, myBooking, quote, refundable, upcoming, useApp, viewById, type Quote } from "@/lib/store";
 import type { Booking } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +35,9 @@ export function BookingSheet({
   const [card, setCard] = useState("4242 4242 4242 4242");
   const [done, setDone] = useState<Quote | null>(null);
   const [paying, setPaying] = useState(false);
+  const series = s.series.find((x) => x.id === occ.seriesId)!;
+  const forJuniors = !!series.maxAge && series.maxAge < 18;
+  const [guardian, setGuardian] = useState(false);
 
   // Bookable weeks of this series, starting from this session.
   const candidates = useMemo(
@@ -116,7 +119,7 @@ export function BookingSheet({
           </div>
           {weeks > 1 && (
             <p className="mt-2 text-xs text-muted-foreground">
-              {ids.map((id) => fmtShortDate(id.slice(-10))).join(", ")}. Can&apos;t make one? Cancel that week and it goes back as account credit.
+              {ids.map((id) => fmtShortDate(id.slice(-10))).join(", ")}. Can&apos;t make one? Cancel that week at least {s.club!.cancelCutoffHours} hours before for a refund.
             </p>
           )}
         </div>
@@ -196,7 +199,17 @@ export function BookingSheet({
         : cancel {s.club!.cancelCutoffHours}+ hours before for a refund.
       </p>
 
-      <Button size="lg" className="mt-4 w-full" onClick={pay} disabled={paying || q.lines.length === 0}>
+      {forJuniors && (
+        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm">
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--primary)]" checked={guardian} onChange={(e) => setGuardian(e.target.checked)} />
+          <span>
+            I&apos;m booking for a player aged {series.minAge}–{series.maxAge} and I&apos;m their parent or guardian.
+            <span className="block text-xs text-muted-foreground">In the live version juniors are booked from a parent&apos;s account, with the child&apos;s details and medical notes.</span>
+          </span>
+        </label>
+      )}
+
+      <Button size="lg" className="mt-4 w-full" onClick={pay} disabled={paying || q.lines.length === 0 || (forJuniors && !guardian)}>
         {paying ? "Processing…" : q.cardTotal > 0 ? `Pay ${money(q.cardTotal)}` : "Confirm booking"}
       </Button>
     </BottomSheet>
@@ -208,14 +221,15 @@ export function CancelSheet({ open, onClose, booking }: { open: boolean; onClose
   const [to, setTo] = useState<"credit" | "card">("credit");
   if (!booking) return null;
   const ok = refundable(s, booking);
-  const v = s.occurrences.find((o) => o.id === booking.occurrenceId);
+  const v = viewById(s, booking.occurrenceId);
   const cutoff = s.club!.cancelCutoffHours;
+  const creditPart = Math.min(booking.creditPart ?? 0, booking.price);
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
       title="Cancel this booking?"
-      description={v ? fmtDate(v.date) : undefined}
+      description={v ? `${v.title} · ${fmtDate(v.date)}` : undefined}
       footer={
         <>
           <Button variant="outline" size="lg" onClick={onClose}>
@@ -249,7 +263,11 @@ export function CancelSheet({ open, onClose, booking }: { open: boolean; onClose
           {(
             [
               ["credit", "Account credit", "Instant. Used automatically on your next booking."],
-              ["card", "My card", "Back to your card in 5–10 days. The booking fee isn't refunded."],
+              [
+                "card",
+                "My card",
+                `${creditPart > 0 ? `${money(booking.price - creditPart)} to your card, ${money(creditPart)} you paid with credit goes back as credit. ` : ""}Back to your card in 5–10 days. The booking fee isn't refunded.`,
+              ],
             ] as const
           ).map(([val, label, hint]) => (
             <label key={val} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3", to === val && "border-primary ring-2 ring-primary/20")}>

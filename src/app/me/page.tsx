@@ -32,6 +32,7 @@ export default function MyBookings() {
     return (
       <EmptyState
         icon={<Ticket className="size-6" />}
+        heading
         title="Sign in to see your bookings"
         body="Create an account, or use Switch user in the bar at the top."
         action={
@@ -58,7 +59,7 @@ export default function MyBookings() {
     <>
       <PageHeader title="My bookings" subtitle={`${me.name} · ${MEMBER_LABEL[me.memberType]}${me.role === "admin" ? " · club admin" : ""}`} />
 
-      <div className="grid grid-cols-2 gap-3">
+      {(upcomingRows.length > 0 || credit > 0) && <div className="grid grid-cols-2 gap-3">
         <Card className="p-4">
           <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             <Ticket className="size-3.5" /> Coming up
@@ -71,7 +72,7 @@ export default function MyBookings() {
           </p>
           <p className="mt-1 font-heading text-2xl font-bold text-success">{money(credit)}</p>
         </Card>
-      </div>
+      </div>}
 
       {notices.length > 0 && (
         <>
@@ -110,7 +111,11 @@ export default function MyBookings() {
               <SessionCard v={v} href={`/sessions/${v.id}`} mine />
               <div className="mt-1 flex items-center justify-between px-1 text-xs text-muted-foreground">
                 <span>
-                  {b.price === 0 ? "Free place" : `Paid ${money(b.price)} by ${b.method === "credit" ? "account credit" : "card"}`}
+                  {b.price === 0
+                    ? "Free place"
+                    : b.creditPart
+                      ? `Paid ${money(b.price)}: ${money(b.creditPart)} credit, ${money(b.price - b.creditPart)} card`
+                      : `Paid ${money(b.price)} by ${b.method === "credit" ? "account credit" : "card"}`}
                   {b.blockId && " · block booking"}
                 </span>
                 <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setCancel(b)}>
@@ -153,8 +158,12 @@ export default function MyBookings() {
                   <p className="text-xs text-muted-foreground">{fmtDate(v.date)}</p>
                 </div>
                 {b.status === "cancelled" ? (
-                  <Pill tone={b.refund?.to === "none" ? "warning" : "neutral"}>
-                    {b.refund?.to === "none" ? "Cancelled, no refund" : `Refunded ${money(b.refund?.amount ?? 0)} to ${b.refund?.to}`}
+                  <Pill tone={b.refund?.to === "none" && b.price > 0 ? "warning" : "neutral"}>
+                    {b.price === 0
+                      ? "Cancelled"
+                      : b.refund?.to === "none"
+                        ? "Cancelled, no refund"
+                        : `Refunded ${money(b.refund?.amount ?? 0)}${b.creditPart && b.refund?.to === "card" ? "" : ` to ${b.refund?.to === "card" ? "card" : "credit"}`}`}
                   </Pill>
                 ) : (
                   <Pill tone="success">Attended</Pill>
@@ -190,7 +199,7 @@ export default function MyBookings() {
         </>
       )}
 
-      <CancelSheet open={!!cancel} onClose={() => setCancel(undefined)} booking={cancel} />
+      <CancelSheet key={cancel?.id ?? "closed"} open={!!cancel} onClose={() => setCancel(undefined)} booking={cancel} />
     </>
   );
 }

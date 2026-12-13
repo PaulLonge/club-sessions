@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { BottomSheet, Card, EmptyState, Field, NativeSelect, PageHeader, SectionTitle } from "@/components/kit";
-import { WEEKDAY_NAMES, todayISO } from "@/lib/dates";
+import { BottomSheet, Card, EmptyState, Field, MoneyInput, NativeSelect, NumberInput, PageHeader, SectionTitle } from "@/components/kit";
+import { WEEKDAY_NAMES, fmtTime, todayISO } from "@/lib/dates";
 import { poster, shrinkImage } from "@/lib/posters";
 import { endSeries, saveSeries, uid, useApp } from "@/lib/store";
 import { MEMBER_LABEL, MEMBER_TYPES, type Series } from "@/lib/types";
@@ -46,24 +46,29 @@ export default function EditSeries() {
   );
   if (!existing && !isNew) return <EmptyState title="Not found" action={<Link href="/admin/series" className="font-semibold text-primary underline">Back</Link>} />;
 
-  const set = (patch: Partial<Series>) => setF((p) => ({ ...p, ...patch }));
   const club = s.club!;
-  const hasBookings = existing && s.bookings.some((b) => b.status === "booked" && b.occurrenceId.startsWith(existing.id + "_"));
-  const venue = s.venues.find((v) => v.id === f.venueId);
-
-  const makePoster = () =>
-    set({
-      image: poster({
-        big: f.title.split(" ")[0] || "Session",
-        small: f.title.split(" ").slice(1).join(" ") || "Weekly session",
-        day: `${WEEKDAY_NAMES[f.weekday]}s`,
-        time: `${f.start} – ${f.end}`,
-        place: venue ? `${venue.name.split(" ").slice(0, 3).join(" ")}, ${venue.postcode}` : "",
-        bg: club.primary,
-        fg: "#ffffff",
-        ball: club.accent,
-      }),
+  const posterFor = (x: Series) =>
+    poster({
+      big: x.title.split(" ")[0] || "Session",
+      small: x.title.split(" ").slice(1).join(" ") || "Weekly session",
+      day: `${WEEKDAY_NAMES[x.weekday]}s`,
+      time: `${fmtTime(x.start)} – ${fmtTime(x.end)}`,
+      place: "",
+      bg: club.primary,
+      fg: "#ffffff",
+      ball: club.accent,
     });
+  // A generated poster follows the title, day and times; an uploaded photo is left alone.
+  const set = (patch: Partial<Series>) =>
+    setF((p) => {
+      const next = { ...p, ...patch };
+      const touches = ["title", "weekday", "start", "end"].some((k) => k in patch);
+      if (touches && next.image?.startsWith("data:image/svg")) next.image = posterFor(next);
+      return next;
+    });
+  const hasBookings = existing && s.bookings.some((b) => b.status === "booked" && b.occurrenceId.startsWith(existing.id + "_"));
+
+  const makePoster = () => setF((p) => ({ ...p, image: posterFor(p) }));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,7 +140,7 @@ export default function EditSeries() {
         <SectionTitle>When and where</SectionTitle>
         <Card className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Field label="Every" htmlFor="wd">
+            <Field label="Every" htmlFor="wd" hint={!isNew && f.weekday !== existing?.weekday ? "Changing the day clears any single-week changes." : undefined}>
               <NativeSelect id="wd" value={f.weekday} onChange={(e) => set({ weekday: Number(e.target.value) })}>
                 {WEEKDAY_NAMES.map((d, i) => (
                   <option key={d} value={i}>
@@ -165,7 +170,7 @@ export default function EditSeries() {
               <Input id="sd" type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
             </Field>
             <Field label="Weeks open for booking" htmlFor="wa" hint="Rolls forward each week.">
-              <Input id="wa" type="number" min={1} max={26} value={f.weeksAhead} onChange={(e) => set({ weeksAhead: Math.max(1, Math.min(26, Number(e.target.value))) })} />
+              <NumberInput id="wa" min={1} max={26} value={f.weeksAhead} onChange={(n) => set({ weeksAhead: n })} />
             </Field>
           </div>
         </Card>
@@ -174,10 +179,10 @@ export default function EditSeries() {
         <Card className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Field label="Max players" htmlFor="cap">
-              <Input id="cap" type="number" min={1} value={f.capacity} onChange={(e) => set({ capacity: Number(e.target.value) })} />
+              <NumberInput id="cap" min={1} max={500} value={f.capacity} onChange={(n) => set({ capacity: n })} />
             </Field>
             <Field label="Min age" htmlFor="age">
-              <Input id="age" type="number" min={4} value={f.minAge} onChange={(e) => set({ minAge: Number(e.target.value) })} />
+              <NumberInput id="age" min={4} max={99} value={f.minAge} onChange={(n) => set({ minAge: n })} />
             </Field>
             <Field label="Level" htmlFor="ab">
               <Input id="ab" value={f.ability} onChange={(e) => set({ ability: e.target.value })} />
@@ -189,15 +194,7 @@ export default function EditSeries() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {MEMBER_TYPES.map((t) => (
               <Field key={t} label={`${MEMBER_LABEL[t]} £`} htmlFor={`p-${t}`}>
-                <Input
-                  id={`p-${t}`}
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  inputMode="decimal"
-                  value={(f.prices[t] / 100).toFixed(2)}
-                  onChange={(e) => set({ prices: { ...f.prices, [t]: Math.round(Number(e.target.value) * 100) } })}
-                />
+                <MoneyInput id={`p-${t}`} pence={f.prices[t]} onChange={(n) => set({ prices: { ...f.prices, [t]: n } })} />
               </Field>
             ))}
           </div>

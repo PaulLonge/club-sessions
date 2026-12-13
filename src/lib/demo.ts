@@ -1,6 +1,6 @@
 "use client";
 
-import { todayISO } from "./dates";
+import { fmtShortDate, todayISO } from "./dates";
 import { poster } from "./posters";
 import { avatarColour, cardFee, emptyState, ensureOccurrences, replaceState, uid } from "./store";
 import type { AppState, MemberType, Series, User } from "./types";
@@ -58,7 +58,7 @@ export function loadDemoClub() {
       "Never played before? Great, you won't be the only one. We'll run you through everything.\n\n" +
       "Bring: yourself, clothes you can run in, and water.\n\n" +
       "Ages 16+. Your first session is free.",
-    image: poster({ big: "Social", small: "Training Session", day: "Tuesdays", time: "19:30 – 21:30", place: "Blessed Hugh Faringdon, RG30 3EP", bg: YELLOW, fg: NAVY, ball: NAVY }),
+    image: poster({ big: "Social", small: "Training Session", day: "Tuesdays", time: "7:30 – 9:30pm", place: "", bg: YELLOW, fg: NAVY, ball: NAVY }),
     weekday: 2,
     start: "19:30",
     end: "21:30",
@@ -79,7 +79,7 @@ export function loadDemoClub() {
     description:
       "Structured training for players who want to compete, run by our British Dodgeball qualified coaches. Each week has its own plan: drills, tactics and match play.\n\n" +
       "Players who want to play in British Dodgeball leagues will need a British Dodgeball membership.\n\nAges 16+.",
-    image: poster({ big: "Competitive", small: "Training Session", day: "Thursdays", time: "19:30 – 21:30", place: "Blessed Hugh Faringdon, RG30 3EP", bg: NAVY, fg: "#ffffff", ball: YELLOW }),
+    image: poster({ big: "Competitive", small: "Training Session", day: "Thursdays", time: "7:30 – 9:30pm", place: "", bg: NAVY, fg: "#ffffff", ball: YELLOW }),
     weekday: 4,
     start: "19:30",
     end: "21:30",
@@ -100,7 +100,7 @@ export function loadDemoClub() {
     description:
       "Dodgeball for 11 to 16 year olds of all abilities, run in collaboration with British Dodgeball. Our organisers hold DBS checks and safeguarding qualifications.\n\n" +
       "A parent or guardian must complete the consent form before a junior's first session.",
-    image: poster({ big: "Juniors", small: "Ages 11 – 16", day: "Tuesdays", time: "18:00 – 19:00", place: "Meadway Sports Centre, RG30 4BZ", bg: "#0f766e", fg: "#ffffff", ball: YELLOW }),
+    image: poster({ big: "Juniors", small: "Ages 11 – 16", day: "Tuesdays", time: "6 – 7pm", place: "", bg: "#0f766e", fg: "#ffffff", ball: YELLOW }),
     weekday: 2,
     start: "18:00",
     end: "19:00",
@@ -127,7 +127,7 @@ export function loadDemoClub() {
     role: "admin",
     memberType: "member",
     joinedAt: Date.now(),
-    colour: NAVY,
+    colour: "#0e7490",
   };
   const sam: User = {
     id: "sam",
@@ -161,11 +161,15 @@ export function loadDemoClub() {
   s.credit = { alex: 402 };
 
   const occOf = (seriesId: string) => s.occurrences.filter((o) => o.seriesId === seriesId);
+  const payLabel = (occId: string) => {
+    const o = s.occurrences.find((x) => x.id === occId)!;
+    return `${s.series.find((x) => x.id === o.seriesId)!.title} · ${fmtShortDate(o.date)}`;
+  };
   const book = (occId: string, u: User, seriesPrices: Series["prices"]) => {
     const price = seriesPrices[u.memberType];
     s.bookings.push({ id: uid(), occurrenceId: occId, userId: u.id, status: "booked", price, method: "card", createdAt: Date.now() - 3 * 86400_000 });
     const total = price + 29;
-    s.payments.push({ id: uid(), userId: u.id, kind: "charge", method: "card", amount: total, fee: cardFee(total), description: `Card: ${occId}`, createdAt: Date.now() - 3 * 86400_000 });
+    s.payments.push({ id: uid(), userId: u.id, kind: "charge", method: "card", amount: total, fee: cardFee(total), description: `Card: ${payLabel(occId)}`, createdAt: Date.now() - 3 * 86400_000 });
   };
 
   const [soc1, soc2] = occOf("social");
@@ -184,6 +188,11 @@ export function loadDemoClub() {
   comp2.cancelled = { reason: comp2.date.endsWith("12-24") ? "Christmas Eve, no session" : "Hall unavailable this week", at: Date.now() };
   comp4.overrides = { venueId: "meadway", note: "Venue change this week only: we're at Meadway Sports Centre." };
 
+  // Where Kate's credit came from: a session the club cancelled a fortnight ago.
+  s.payments.push(
+    { id: uid(), userId: "alex", kind: "charge", method: "card", amount: 431, fee: cardFee(431), description: "Card: Social Session (cancelled: hall flooded)", createdAt: Date.now() - 16 * 86400_000 },
+    { id: uid(), userId: "alex", kind: "refund", method: "credit", amount: 402, fee: 0, description: "Refund to account credit: session cancelled, hall flooded", createdAt: Date.now() - 14 * 86400_000 },
+  );
   s.notices.push({ id: uid(), userId: "alex", text: "You have £4.02 account credit from a cancelled session. It's used automatically at checkout.", createdAt: Date.now() - 86400_000, read: false });
   s.currentUserId = "sam";
   replaceState(s);

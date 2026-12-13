@@ -6,9 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { BottomSheet, Card, Field, PageHeader, SectionTitle } from "@/components/kit";
+import { BottomSheet, Card, Field, MoneyInput, NumberInput, PageHeader, SectionTitle } from "@/components/kit";
 import { loadDemoClub } from "@/lib/demo";
-import { resetAll, saveClub, useApp } from "@/lib/store";
+import { resetAll, saveClub, signIn, useApp } from "@/lib/store";
 import type { Club } from "@/lib/types";
 
 export default function Settings() {
@@ -59,13 +59,13 @@ export default function Settings() {
         <Card className="space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <Field label="Booking fee £" htmlFor="bf" hint="Once per payment. Covers Stripe's ~1.5% + 20p.">
-              <Input id="bf" type="number" step="0.01" min={0} value={(c.bookingFee / 100).toFixed(2)} onChange={(e) => set({ bookingFee: Math.round(Number(e.target.value) * 100) })} />
+              <MoneyInput id="bf" pence={c.bookingFee} onChange={(n) => set({ bookingFee: n })} />
             </Field>
             <Field label="Refund cut-off (hours)" htmlFor="co">
-              <Input id="co" type="number" min={0} value={c.cancelCutoffHours} onChange={(e) => set({ cancelCutoffHours: Number(e.target.value) })} />
+              <NumberInput id="co" min={0} max={168} value={c.cancelCutoffHours} onChange={(n) => set({ cancelCutoffHours: n })} />
             </Field>
             <Field label="Block discount %" htmlFor="bd" hint="For 2+ weeks booked together.">
-              <Input id="bd" type="number" min={0} max={50} value={c.blockDiscountPct} onChange={(e) => set({ blockDiscountPct: Number(e.target.value) })} />
+              <NumberInput id="bd" min={0} max={50} value={c.blockDiscountPct} onChange={(n) => set({ blockDiscountPct: n })} />
             </Field>
           </div>
           <label className="flex items-center justify-between gap-3 text-sm">
@@ -86,8 +86,9 @@ export default function Settings() {
             variant="outline"
             onClick={() => {
               loadDemoClub();
+              signIn("admin");
               toast.success("Demo club reloaded");
-              router.push("/");
+              router.push("/admin");
             }}
           >
             Reload Berkshire Royals demo

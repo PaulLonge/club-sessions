@@ -4,7 +4,7 @@ title: Legal and policy pages (templates)
 status: built
 summary: Booking terms, refunds, privacy (UK GDPR), safeguarding, participation declaration and cookies, filled with the club's settings.
 type: feature
-code: [src/app/legal/[slug]/page.tsx@1f3daae5, src/app/signup/page.tsx@c062d70f, src/app/info/page.tsx@4f6486b9]
+code: [src/app/legal/[slug]/page.tsx@ccf044de, src/app/signup/page.tsx@d5b96226, src/app/info/page.tsx@4f6486b9]
 ---
 Paul asked for "the legal pages etc in this demo already". Each page shows a banner that it is a template for the committee to check.
 Pages read the club's live settings (cut-off, fee, discount, email), so they never disagree with the app. Sign-up requires 16+, terms and

@@ -23,7 +23,7 @@ export function SessionCard({ v, href, mine, waiting }: { v: SessionView; href: 
       href={href}
       className={cn(
         "group flex gap-3 rounded-2xl border bg-card p-3 shadow-[0_1px_2px_rgb(16_24_40/0.05)] transition hover:-translate-y-0.5 hover:shadow-md sm:gap-4",
-        v.cancelled && "opacity-70",
+        v.cancelled && "bg-muted/60",
       )}
     >
       <div className="relative aspect-[8/5] w-28 shrink-0 self-start overflow-hidden rounded-xl bg-muted sm:w-40">

@@ -4,7 +4,7 @@ title: Berkshire Royals demo club and demo users
 status: built
 summary: One button loads BRDC's colours, sessions, venues and prices, with made-up players named after the Dodgeball film; switch between admin and players from the demo bar.
 type: feature
-code: [src/lib/demo.ts@31793077, src/lib/posters.ts@ed22eafd, src/components/AppShell.tsx#UserSwitcher@d8898aa4]
+code: [src/lib/demo.ts@2bb560b6, src/lib/posters.ts@ed22eafd, src/components/AppShell.tsx#UserSwitcher@d8898aa4]
 ---
 Real club facts come from berkshireroyalsdbc.com and its Sportas listing (Dec 2026): navy and yellow, Tuesday social/rec league 19:30-21:30 and
 Thursday competitive at Blessed Hugh Faringdon (RG30 3EP), juniors Tuesday 18:00 at Meadway (RG30 4BZ). Seeded examples: a one-week title change

@@ -16,7 +16,7 @@ export default function Players() {
   const [amount, setAmount] = useState("");
   const [why, setWhy] = useState("");
 
-  const players = s.users.filter((u) => u.role === "player" && u.name.toLowerCase().includes(q.toLowerCase()));
+  const players = s.users.filter((u) => u.role === "player" && (u.name + " " + u.email).toLowerCase().includes(q.toLowerCase()));
   const count = (id: string) => s.bookings.filter((b) => b.userId === id && b.status === "booked").length;
   const current = sel ? s.users.find((u) => u.id === sel.id) ?? sel : null;
 
@@ -35,7 +35,7 @@ export default function Players() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{u.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {MEMBER_LABEL[u.memberType]} · {count(u.id)} bookings
+                  {MEMBER_LABEL[u.memberType]} · {count(u.id)} {count(u.id) === 1 ? "booking" : "bookings"}
                   {s.credit[u.id] ? ` · ${money(s.credit[u.id])} credit` : ""}
                 </p>
               </div>
@@ -47,7 +47,7 @@ export default function Players() {
         Only admins see this list. Players see each other by first name and initial only. Emails and emergency contacts are never shown to other players.
       </p>
 
-      <BottomSheet open={!!current} onClose={() => setSel(null)} title={current?.name ?? ""} description={current?.email}>
+      <BottomSheet open={!!current} onClose={() => setSel(null)} title={current?.name ?? ""} description={current ? [current.email, current.emergencyContact && `Emergency contact: ${current.emergencyContact}`].filter(Boolean).join(" · ") : undefined}>
         {current && (
           <div className="space-y-5">
             <Field label="Membership" htmlFor="mt" hint="Sets which price they pay.">

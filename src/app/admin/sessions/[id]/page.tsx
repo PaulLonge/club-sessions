@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Avatar, BottomSheet, Card, EmptyState, Field, NativeSelect, PageHeader, Pill, SectionTitle } from "@/components/kit";
+import { Avatar, BottomSheet, Card, EmptyState, Field, NativeSelect, NumberInput, PageHeader, Pill, SectionTitle } from "@/components/kit";
 import { fmtDate, fmtTime } from "@/lib/dates";
 import { adminRemoveBooking, cancelOccurrence, money, reinstateOccurrence, updateOccurrence, useApp, viewById } from "@/lib/store";
 import { MEMBER_LABEL, type Booking, type OccurrenceOverrides } from "@/lib/types";
@@ -56,7 +56,8 @@ export default function ManageSession() {
     }
     updateOccurrence(v.id, overrides, tell && v.booked.length > 0);
     setForm(null);
-    toast.success(tell && v.booked.length ? `Saved. ${v.booked.length} players told about the change.` : "Saved");
+    setTell(true);
+    toast.success(tell && v.booked.length ? `Saved. Booked players have been told what changed.` : "Saved");
   };
 
   return (
@@ -134,16 +135,18 @@ export default function ManageSession() {
                 <Input id="en" type="time" value={f.end} onChange={(e) => set({ end: e.target.value })} />
               </Field>
               <Field label="Max players" htmlFor="cap">
-                <Input id="cap" type="number" min={1} value={f.capacity} onChange={(e) => set({ capacity: Number(e.target.value) })} />
+                <NumberInput id="cap" min={1} max={500} value={f.capacity ?? v.capacity} onChange={(n) => set({ capacity: n })} />
               </Field>
             </div>
             <Field label="Message for this week" htmlFor="note" hint="Shown at the top of the session, e.g. a venue change or what to bring.">
               <Textarea id="note" value={f.note ?? ""} onChange={(e) => set({ note: e.target.value })} rows={2} />
             </Field>
-            <label className="flex items-center justify-between gap-3 text-sm">
-              Tell the {v.booked.length} booked players
-              <Switch checked={tell} onCheckedChange={setTell} />
-            </label>
+            {v.booked.length > 0 && (
+              <label className="flex items-center justify-between gap-3 text-sm">
+                Tell the {v.booked.length} booked {v.booked.length === 1 ? "player" : "players"} what changed
+                <Switch checked={tell} onCheckedChange={setTell} />
+              </label>
+            )}
             <div className="flex gap-2">
               <Button size="lg" onClick={save} disabled={!form}>
                 Save changes
@@ -164,7 +167,7 @@ export default function ManageSession() {
           <p className="text-sm">
             Cancelled: <b>{v.cancelled.reason}</b>. Everyone booked was refunded and told.
           </p>
-          <Button variant="outline" className="mt-3" onClick={() => (reinstateOccurrence(v.id), toast.success("Session is back on. Players need to rebook."))}>
+          <Button variant="outline" className="mt-3" onClick={() => (reinstateOccurrence(v.id), toast.success("Back on. Anyone who was refunded has been told they can book again."))}>
             <RotateCcw /> Put it back on
           </Button>
         </Card>

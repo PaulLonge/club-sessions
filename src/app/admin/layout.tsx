@@ -37,7 +37,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const active = (href: string) => (href === "/admin" ? pathname === "/admin" || pathname.startsWith("/admin/sessions") : pathname.startsWith(href));
   return (
     <>
-      <nav className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b px-4 [scrollbar-width:none]" aria-label="Admin">
+      <nav className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b px-4 [mask-image:linear-gradient(to_right,black_80%,transparent)] [scrollbar-width:none] sm:mx-0 sm:px-0 sm:[mask-image:none]" aria-label="Admin">
         {TABS.map((t) => (
           <Link
             key={t.href}

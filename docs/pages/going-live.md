@@ -4,7 +4,7 @@ title: Going live: hosting, database, logins, email
 status: planned
 summary: What the real version needs and costs; shown to the club on /going-live. Hosting choice (Vercel Pro ~£16/month vs Cloudflare free) is open.
 type: decision
-code: [src/app/going-live/page.tsx@cabff108]
+code: [src/app/going-live/page.tsx@25b7cba3]
 ---
 Open decision for Paul and the committee. Vercel Hobby is non-commercial only, so taking payments there needs Pro ($20/month); Cloudflare's
 free plan allows commercial use. Database: Neon free. Email: Resend free. Logins with two-step sign-in for admins. Juniors need parent accounts.

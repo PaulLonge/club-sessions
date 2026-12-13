@@ -68,6 +68,8 @@ export interface Occurrence {
   date: string;
   overrides: OccurrenceOverrides;
   cancelled?: { reason: string; at: number };
+  /** When the club last changed the venue or times of this week. Players booked before then can cancel for a refund at any time. */
+  changedAt?: number;
 }
 
 export interface User {
@@ -79,6 +81,8 @@ export interface User {
   joinedAt: number;
   cardLast4?: string;
   colour: string; // avatar colour
+  emergencyContact?: string;
+  marketing?: boolean;
 }
 
 export type PayMethod = "card" | "credit" | "free";
@@ -91,6 +95,8 @@ export interface Booking {
   price: number; // what this place cost (after discounts), pence
   method: PayMethod;
   blockId?: string;
+  /** Part of a card-paid place that was covered by account credit; it always goes back as credit. */
+  creditPart?: number;
   createdAt: number;
   cancelledAt?: number;
   refund?: { to: "card" | "credit" | "none"; amount: number; reason: string };

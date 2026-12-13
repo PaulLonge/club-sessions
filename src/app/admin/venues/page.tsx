@@ -30,7 +30,7 @@ export default function Venues() {
       ) : (
         <ul className="divide-y rounded-2xl border bg-card">
           {s.venues.map((v) => {
-            const uses = s.series.filter((x) => x.venueId === v.id).length;
+            const uses = s.series.filter((x) => x.venueId === v.id).length + s.occurrences.filter((o) => o.overrides.venueId === v.id).length;
             return (
               <li key={v.id} className="flex items-center gap-3 px-4 py-3">
                 <MapPin className="size-5 shrink-0 text-primary" />
@@ -50,7 +50,7 @@ export default function Venues() {
                   onClick={() => {
                     const err = deleteVenue(v.id);
                     if (err) toast.error(err);
-                    else toast("Venue deleted");
+                    else toast("Venue deleted", { action: { label: "Undo", onClick: () => saveVenue(v) } });
                   }}
                 >
                   <Trash2 className="size-4" />

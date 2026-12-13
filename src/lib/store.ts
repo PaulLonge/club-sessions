@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { addDays, at, fmtShortDate, nextWeekday, todayISO, weekdayOf } from "./dates";
+import { addDays, at, fmtShortDate, fmtTime, nextWeekday, todayISO, weekdayOf } from "./dates";
 import type {
   AppState,
   Booking,
@@ -227,7 +227,8 @@ export function priceFor(series: Series, memberType: MemberType): number {
 }
 
 export function hasHadSession(s: AppState, userId: string): boolean {
-  return s.bookings.some((b) => b.userId === userId && (b.status === "booked" || b.refund?.to === "none"));
+  // A free place cancelled in good time gives the free session back; a late-cancelled paid place still counts.
+  return s.bookings.some((b) => b.userId === userId && (b.status === "booked" || (b.refund?.to === "none" && b.price > 0)));
 }
 
 export function myBooking(s: AppState, userId: string, occId: string): Booking | undefined {
@@ -237,7 +238,10 @@ export function myBooking(s: AppState, userId: string, occId: string): Booking |
 export function refundable(s: AppState, b: Booking): boolean {
   const v = viewById(s, b.occurrenceId);
   if (!v || !s.club) return false;
-  return b.price > 0 && v.startsAt.getTime() - Date.now() >= s.club.cancelCutoffHours * 3600_000;
+  if (b.price <= 0) return false;
+  // The club changed the venue or time after this player booked: full refund whatever the timing.
+  if (v.occ.changedAt && v.occ.changedAt > b.createdAt) return true;
+  return v.startsAt.getTime() - Date.now() >= s.club.cancelCutoffHours * 3600_000;
 }
 
 function notify(s: AppState, userId: string, text: string) {
@@ -311,21 +315,27 @@ export function checkout(userId: string, occIds: string[], useCredit: boolean, c
     if (q.lines.length === 0) return q;
     const now = Date.now();
     const blockId = q.lines.length > 1 ? uid() : undefined;
-    const method = (price: number) => (price === 0 ? "free" : q.cardTotal > 0 ? "card" : "credit");
+    // Credit is spent on the earliest weeks first, so each place knows how it was paid.
+    let creditLeft = q.creditUsed;
     for (const l of q.lines) {
+      const part = Math.min(creditLeft, l.price);
+      creditLeft -= part;
+      const method = l.price === 0 ? "free" : part === l.price ? "credit" : "card";
       s.bookings.push({
         id: uid(),
         occurrenceId: l.occId,
         userId,
         status: "booked",
         price: l.price,
-        method: method(l.price),
+        method,
+        ...(method === "card" && part > 0 ? { creditPart: part } : {}),
         blockId,
         createdAt: now,
       });
       s.waitlist = s.waitlist.filter((w) => !(w.occurrenceId === l.occId && w.userId === userId));
     }
-    const what = q.lines.length === 1 ? q.lines[0].label : `${q.lines.length} sessions (block booking)`;
+    const titles = [...new Set(q.lines.map((l) => viewById(s, l.occId)?.title))];
+    const what = q.lines.length === 1 ? q.lines[0].label : `${q.lines.length} weeks of ${titles.join(" and ")}`;
     if (q.creditUsed > 0) {
       s.credit[userId] = (s.credit[userId] ?? 0) - q.creditUsed;
       s.payments.push(pay(userId, "charge", "credit", q.creditUsed, `Account credit: ${what}`));
@@ -358,19 +368,24 @@ function refundBooking(s: AppState, b: Booking, to: "card" | "credit" | "none", 
   b.cancelledAt = Date.now();
   const amount = to === "none" ? 0 : b.price;
   b.refund = { to, amount, reason };
-  if (to === "credit" && amount > 0) {
-    s.credit[b.userId] = (s.credit[b.userId] ?? 0) + amount;
-    s.payments.push(pay(b.userId, "refund", "credit", amount, `Refund to account credit: ${reason}`));
+  // Whatever was paid with credit goes back as credit, even when the rest goes to the card.
+  const toCredit = to === "credit" ? amount : to === "card" ? Math.min(b.creditPart ?? 0, amount) : 0;
+  const toCard = amount - toCredit;
+  if (toCredit > 0) {
+    s.credit[b.userId] = (s.credit[b.userId] ?? 0) + toCredit;
+    s.payments.push(pay(b.userId, "refund", "credit", toCredit, `Refund to account credit: ${reason}`));
   }
-  if (to === "card" && amount > 0) {
-    s.payments.push(pay(b.userId, "refund", "card", amount, `Refund to card: ${reason}`));
+  if (to === "card" && toCard > 0) {
+    s.payments.push(pay(b.userId, "refund", "card", toCard, `Refund to card: ${reason}`));
   }
 }
 
 function offerSpace(s: AppState, occId: string) {
-  const next = s.waitlist.filter((w) => w.occurrenceId === occId).sort((a, b) => a.createdAt - b.createdAt)[0];
+  // Everyone waiting hears at once; first to book gets the place.
   const v = viewById(s, occId);
-  if (next && v) notify(s, next.userId, `A space opened on ${v.title} (${fmtShortDate(v.date)}). Book it before someone else does.`);
+  if (!v) return;
+  for (const w of s.waitlist.filter((x) => x.occurrenceId === occId))
+    notify(s, w.userId, `A space opened on ${v.title} (${fmtShortDate(v.date)}). First to book gets it.`);
 }
 
 /** A player cancels their own booking. */
@@ -378,15 +393,30 @@ export function cancelMyBooking(bookingId: string, to: "card" | "credit") {
   act((s) => {
     const b = s.bookings.find((x) => x.id === bookingId);
     if (!b || b.status !== "booked") return;
-    const ok = refundable(s, b);
-    const dest = !ok ? "none" : b.method === "credit" ? "credit" : to;
-    refundBooking(s, b, dest, ok ? "cancelled by player" : "late cancellation, no refund");
     const v = viewById(s, b.occurrenceId);
-    notify(
-      s,
-      b.userId,
-      `Cancelled ${v?.title ?? "session"} (${fmtShortDate(v?.date ?? "")}). ${dest === "none" ? "No refund (inside the cancellation window)." : `${money(b.price)} refunded to your ${dest === "card" ? "card" : "account credit"}.`}`,
-    );
+    const label = `${v?.title ?? "session"} (${fmtShortDate(v?.date ?? "")})`;
+    if (b.price === 0) {
+      refundBooking(s, b, "none", "free place released");
+      notify(s, b.userId, `Cancelled ${label}. Nothing was paid, so there's nothing to refund.`);
+    } else {
+      const ok = refundable(s, b);
+      const dest = !ok ? "none" : b.method === "credit" ? "credit" : to;
+      refundBooking(s, b, dest, ok ? "cancelled by player" : "late cancellation, no refund");
+      const credit = dest === "card" ? Math.min(b.creditPart ?? 0, b.price) : 0;
+      notify(
+        s,
+        b.userId,
+        `Cancelled ${label}. ${
+          dest === "none"
+            ? "No refund (inside the cancellation window)."
+            : dest === "credit"
+              ? `${money(b.price)} added to your account credit.`
+              : credit > 0
+                ? `${money(b.price - credit)} refunded to your card and ${money(credit)} back to your account credit.`
+                : `${money(b.price)} refunded to your card.`
+        }`,
+      );
+    }
     offerSpace(s, b.occurrenceId);
   });
 }
@@ -424,8 +454,10 @@ export function saveVenue(v: Venue) {
 
 export function deleteVenue(id: string): string | null {
   const s = getState();
-  if (s.series.some((x) => x.venueId === id) || s.occurrences.some((o) => o.overrides.venueId === id))
-    return "This venue is used by a session. Move those sessions first.";
+  const series = s.series.filter((x) => x.venueId === id).map((x) => x.title);
+  const weeks = s.occurrences.filter((o) => o.overrides.venueId === id).length;
+  if (series.length || weeks)
+    return `In use by ${[...series, ...(weeks ? [`${weeks} single week${weeks > 1 ? "s" : ""}`] : [])].join(", ")}. Move those first.`;
   act((st) => {
     st.venues = st.venues.filter((v) => v.id !== id);
   });
@@ -435,11 +467,20 @@ export function deleteVenue(id: string): string | null {
 export function saveSeries(series: Series) {
   act((s) => {
     const i = s.series.findIndex((x) => x.id === series.id);
+    const restarting = i >= 0 && !s.series[i].active && series.active;
     if (i >= 0) s.series[i] = series;
     else s.series.push(series);
+    // Restarting an ended session reopens the future weeks that ending it cancelled.
+    if (restarting) {
+      const today = todayISO();
+      for (const o of s.occurrences)
+        if (o.seriesId === series.id && o.date >= today && o.cancelled?.reason === DISCONTINUED) delete o.cancelled;
+    }
     ensureOccurrences(s);
   });
 }
+
+const DISCONTINUED = "This session has been discontinued";
 
 /** Stop a series. Future sessions with bookings are cancelled and refunded. */
 export function endSeries(seriesId: string) {
@@ -449,7 +490,7 @@ export function endSeries(seriesId: string) {
     series.active = false;
     const today = todayISO();
     for (const o of s.occurrences.filter((x) => x.seriesId === seriesId && x.date >= today && !x.cancelled)) {
-      cancelOcc(s, o, "This session has been discontinued");
+      cancelOcc(s, o, DISCONTINUED);
     }
     ensureOccurrences(s);
   });
@@ -459,11 +500,19 @@ export function updateOccurrence(id: string, overrides: OccurrenceOverrides, tel
   act((s) => {
     const o = s.occurrences.find((x) => x.id === id);
     if (!o) return;
+    const before = view(s, o);
     o.overrides = overrides;
-    if (tellPlayers) {
-      const v = view(s, o);
-      for (const b of v?.booked ?? [])
-        notify(s, b.userId, `Change to ${v!.title} on ${fmtShortDate(v!.date)}: ${overrides.note || "details updated"}. Check the session page.`);
+    const after = view(s, o);
+    if (!before || !after) return;
+    const changes: string[] = [];
+    if (after.venue?.id !== before.venue?.id) changes.push(`now at ${after.venue?.name ?? "a new venue"}`);
+    if (after.start !== before.start || after.end !== before.end) changes.push(`now ${fmtTime(after.start)}–${fmtTime(after.end)}`);
+    if (changes.length) o.changedAt = Date.now();
+    if (after.title !== before.title) changes.push(`renamed ${after.title}`);
+    if (after.note && after.note !== before.note) changes.push(after.note);
+    if (tellPlayers && changes.length) {
+      const refundNote = o.changedAt && changes.some((c) => c.startsWith("now")) ? " Can't make it now? Cancel for a full refund." : "";
+      for (const b of after.booked) notify(s, b.userId, `Change to ${before.title} on ${fmtShortDate(after.date)}: ${changes.join("; ")}.${refundNote}`);
     }
   });
 }
@@ -495,7 +544,15 @@ export function cancelOccurrence(id: string, reason: string) {
 export function reinstateOccurrence(id: string) {
   act((s) => {
     const o = s.occurrences.find((x) => x.id === id);
-    if (o) delete o.cancelled;
+    if (!o?.cancelled) return;
+    delete o.cancelled;
+    const v = view(s, o);
+    const told = new Set<string>();
+    for (const b of s.bookings.filter((x) => x.occurrenceId === o.id && x.refund?.reason.startsWith("session cancelled")))
+      if (!told.has(b.userId)) {
+        told.add(b.userId);
+        notify(s, b.userId, `Good news: ${v?.title} on ${fmtShortDate(o.date)} is back on. Your refund stands, so book again if you'd like your place.`);
+      }
   });
 }
 
@@ -520,8 +577,11 @@ export function setMemberType(userId: string, t: MemberType) {
 
 export function giveCredit(userId: string, amount: number, reason: string) {
   act((s) => {
-    s.credit[userId] = Math.max(0, (s.credit[userId] ?? 0) + amount);
-    notify(s, userId, `${amount >= 0 ? "Added" : "Removed"} ${money(Math.abs(amount))} account credit: ${reason}.`);
+    const had = s.credit[userId] ?? 0;
+    const now = Math.max(0, had + amount);
+    s.credit[userId] = now;
+    const change = now - had;
+    if (change !== 0) notify(s, userId, `${change > 0 ? "Added" : "Removed"} ${money(Math.abs(change))} account credit: ${reason}.`);
   });
 }
 
@@ -529,7 +589,7 @@ export function giveCredit(userId: string, amount: number, reason: string) {
 // Accounts (demo only: no passwords, you pick who you are)
 // ---------------------------------------------------------------------------
 
-const AVATAR_COLOURS = ["#2563eb", "#db2777", "#16a34a", "#ea580c", "#7c3aed", "#0891b2", "#ca8a04", "#dc2626"];
+const AVATAR_COLOURS = ["#1d4ed8", "#be185d", "#15803d", "#c2410c", "#6d28d9", "#0e7490", "#a16207", "#b91c1c"];
 export const avatarColour = (i: number) => AVATAR_COLOURS[i % AVATAR_COLOURS.length];
 
 export function signIn(userId: string | null) {
@@ -538,7 +598,7 @@ export function signIn(userId: string | null) {
   });
 }
 
-export function signUp(name: string, email: string, memberType: MemberType): User {
+export function signUp(name: string, email: string, memberType: MemberType, extra: Pick<User, "emergencyContact" | "marketing"> = {}): User {
   return act((s) => {
     const u: User = {
       id: uid(),
@@ -548,6 +608,7 @@ export function signUp(name: string, email: string, memberType: MemberType): Use
       memberType,
       joinedAt: Date.now(),
       colour: avatarColour(s.users.length),
+      ...extra,
     };
     s.users.push(u);
     s.currentUserId = u.id;

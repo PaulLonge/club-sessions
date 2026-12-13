@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, BarChart3, CalendarDays, Clock, Layers, MapPin, PoundSterling, Settings2, Share2, Users, UserRound, AlertTriangle, XCircle } from "lucide-react";
+import { ArrowLeft, BarChart3, CalendarDays, Clock, Layers, MapPin, PoundSterling, Settings2, Share2, Users, UserRound, Megaphone, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -47,8 +47,9 @@ export default function SessionPage() {
   };
 
   return (
-    <div className="-mt-5">
-      <div className="relative -mx-4 aspect-[8/5] max-h-80 overflow-hidden bg-primary sm:mx-0 sm:mt-5 sm:rounded-3xl">
+    <div className="-mt-5 sm:mt-0">
+      <div className="sm:grid sm:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] sm:items-start sm:gap-5">
+      <div className="relative -mx-4 aspect-[8/5] overflow-hidden bg-primary sm:sticky sm:top-28 sm:mx-0 sm:rounded-3xl">
         {v.image && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={v.image} alt="" className="h-full w-full object-cover" />
@@ -58,10 +59,13 @@ export default function SessionPage() {
         </Link>
       </div>
 
-      <Card className="relative -mt-10 mx-1 shadow-lg sm:mx-6">
+      <Card className="relative mx-1 -mt-6 shadow-lg sm:m-0 sm:shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h1 className="font-heading text-2xl font-bold">{v.title}</h1>
-          {v.cancelled ? <Pill tone="danger">Cancelled</Pill> : mine ? <Pill tone="success">You&apos;re booked</Pill> : null}
+          <div>
+            {v.title !== v.series.title && <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{v.series.title} · this week</p>}
+            <h1 className="font-heading text-2xl font-bold">{v.title}</h1>
+          </div>
+          {v.cancelled ? <Pill tone="danger">Cancelled</Pill> : mine ? <Pill tone="success">You&apos;re booked</Pill> : v.spaces === 0 ? <Pill tone="warning">Full</Pill> : null}
         </div>
         {v.venue && (
           <a href={mapUrl} target="_blank" rel="noreferrer" className="mt-1 flex items-start gap-1.5 text-[15px] font-medium text-primary underline underline-offset-2">
@@ -69,33 +73,9 @@ export default function SessionPage() {
             {v.venue.name}, {v.venue.address} {v.venue.postcode}
           </a>
         )}
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-          <Detail icon={<CalendarDays />} label="Date">{fmtDate(v.date)}</Detail>
-          <Detail icon={<Clock />} label="Time">
-            {fmtTime(v.start)} – {fmtTime(v.end)}
-          </Detail>
-          <Detail icon={<BarChart3 />} label="Level">{v.series.ability}</Detail>
-          <Detail icon={<UserRound />} label="Who">
-            {v.series.gender} · {v.series.maxAge ? `${v.series.minAge}–${v.series.maxAge}` : `${v.series.minAge}+`}
-          </Detail>
-          <Detail icon={<PoundSterling />} label={me ? `Your price (${MEMBER_LABEL[me.memberType].toLowerCase()})` : "Price"}>
-            {firstFree ? (
-              <>
-                <s className="text-muted-foreground">{money(myPrice)}</s> <b className="text-success">Free first session</b>
-              </>
-            ) : (
-              money(myPrice)
-            )}
-          </Detail>
-          <Detail icon={<Users />} label="Players">
-            {v.booked.length}/{v.capacity}
-            {!v.cancelled && v.spaces > 0 && <span className="text-muted-foreground"> · {v.spaces} spaces</span>}
-          </Detail>
-        </dl>
-
         {v.note && !v.cancelled && (
-          <p className="mt-4 flex gap-2 rounded-xl bg-warning-soft p-3 text-sm font-medium text-warning">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {v.note}
+          <p className="mt-4 flex gap-2 rounded-xl bg-brand-accent/20 p-3 text-sm font-medium">
+            <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" /> {v.note}
           </p>
         )}
         {v.cancelled && (
@@ -110,7 +90,7 @@ export default function SessionPage() {
               {v.cancelled ? "Cancelled" : "Finished"}
             </Button>
           ) : !me ? (
-            <Link href="/signup" className="inline-flex h-12 items-center justify-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">
+            <Link href={`/signup?next=${encodeURIComponent(`/sessions/${v.id}`)}`} className="inline-flex h-12 items-center justify-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">
               Sign up to book
             </Link>
           ) : mine ? (
@@ -119,7 +99,7 @@ export default function SessionPage() {
             </Button>
           ) : v.spaces === 0 ? (
             waiting ? (
-              <Button size="lg" variant="outline" onClick={() => leaveWaitlist(me.id, v.id)}>
+              <Button size="lg" variant="outline" onClick={() => (leaveWaitlist(me.id, v.id), toast("You've left the waitlist"))}>
                 Leave waitlist
               </Button>
             ) : (
@@ -129,19 +109,19 @@ export default function SessionPage() {
             )
           ) : (
             <Button size="lg" onClick={() => setBooking("single")}>
-              Join session
+              Book
             </Button>
           )}
           <Button size="lg" variant="outline" onClick={share}>
             <Share2 /> Share
           </Button>
         </div>
-        {me && !v.cancelled && !v.past && moreWeeks > 1 && (
+        {me && !v.cancelled && !v.past && !mine && v.spaces > 0 && moreWeeks > 1 && (
           <button
             onClick={() => setBooking("block")}
             className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-accent/25 py-3 text-sm font-semibold hover:bg-brand-accent/40"
           >
-            <Layers className="size-4" /> Book a block of weeks{club.blockDiscountPct ? ` · save ${club.blockDiscountPct}%` : ""}
+            <Layers className="size-4" /> Book several weeks{club.blockDiscountPct ? ` · save ${club.blockDiscountPct}%` : ""}
           </button>
         )}
         {me?.role === "admin" && (
@@ -149,7 +129,34 @@ export default function SessionPage() {
             <Settings2 className="size-4" /> Manage this session
           </Link>
         )}
+
+        <dl className="mt-5 grid border-t pt-4 grid-cols-2 gap-x-4 gap-y-3 text-sm">
+          <Detail icon={<CalendarDays />} label="Date">{fmtDate(v.date)}</Detail>
+          <Detail icon={<Clock />} label="Time">
+            {fmtTime(v.start)} – {fmtTime(v.end)}
+          </Detail>
+          <Detail icon={<BarChart3 />} label="Level">{v.series.ability}</Detail>
+          <Detail icon={<UserRound />} label="Who">
+            {v.series.gender} · {v.series.maxAge ? `${v.series.minAge}–${v.series.maxAge}` : `${v.series.minAge}+`}
+          </Detail>
+          <Detail icon={<PoundSterling />} label={me ? "Your price" : "Price"}>
+            {firstFree ? (
+              <>
+                <b className="text-success">Free</b> <span className="text-xs text-muted-foreground">first session</span>
+              </>
+            ) : (
+              <>
+                {money(myPrice)} <span className="text-xs text-muted-foreground">{MEMBER_LABEL[me ? me.memberType : "non-member"].toLowerCase()}</span>
+              </>
+            )}
+          </Detail>
+          <Detail icon={<Users />} label="Players">
+            {v.booked.length}/{v.capacity}
+            {!v.cancelled && v.spaces > 0 && <span className="text-muted-foreground"> · {v.spaces} {v.spaces === 1 ? "space" : "spaces"} left</span>}
+          </Detail>
+        </dl>
       </Card>
+      </div>
 
       <p className="mt-5 flex items-center justify-center gap-2 text-sm text-muted-foreground">
         Hosted by <b className="text-foreground">{club.name}</b>
@@ -211,19 +218,21 @@ export default function SessionPage() {
       </Tabs>
 
       {me && <BookingSheet key={booking || "closed"} open={!!booking} onClose={() => setBooking(false)} occId={v.id} startBlock={booking === "block"} />}
-      <CancelSheet open={cancelling} onClose={() => setCancelling(false)} booking={mine} />
+      <CancelSheet key={cancelling ? "cancel-open" : "cancel-closed"} open={cancelling} onClose={() => setCancelling(false)} booking={mine} />
     </div>
   );
 }
 
 function Detail({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2">
-      <span className="mt-0.5 text-primary [&_svg]:size-4">{icon}</span>
-      <div className="min-w-0">
-        <dt className="text-xs text-muted-foreground">{label}</dt>
-        <dd className="font-medium">{children}</dd>
-      </div>
+    <div className="relative min-w-0 pl-6">
+      <dt className="text-xs text-muted-foreground">
+        <span className="absolute top-0.5 left-0 text-primary [&_svg]:size-4" aria-hidden>
+          {icon}
+        </span>
+        {label}
+      </dt>
+      <dd className="font-medium">{children}</dd>
     </div>
   );
 }

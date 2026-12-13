@@ -33,9 +33,13 @@ export default function SignUp() {
     if (!name.trim() || !email.trim()) return setError("Please add your name and email.");
     if (!adult) return setError("Players booking their own place must be 16 or over. Juniors are booked by a parent or guardian.");
     if (!terms || !risk) return setError("Please accept the booking terms and the participation declaration.");
-    signUp(name.trim(), email.trim(), type);
+    if (s.users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase()))
+      return setError("There's already an account with that email. Use Switch user in the yellow bar to sign in as them.");
+    signUp(name.trim(), email.trim(), type, { emergencyContact: emergency.trim() || undefined, marketing: news });
     toast.success(`Welcome to ${club.name}!`);
-    router.push("/");
+    // Go back to the session they were trying to book, if any.
+    const next = new URLSearchParams(window.location.search).get("next");
+    router.push(next?.startsWith("/") ? next : "/");
   };
 
   return (
@@ -68,13 +72,13 @@ export default function SignUp() {
               I&apos;m 16 or over. (Juniors aged 11–16 are signed up by a parent or guardian, who completes the club&apos;s consent form.)
             </Tick>
             <Tick checked={terms} onChange={setTerms}>
-              I agree to the <Link href="/legal/terms" className="font-medium text-primary underline">booking terms</Link> and{" "}
-              <Link href="/legal/refunds" className="font-medium text-primary underline">cancellation policy</Link>, and I&apos;ve read the{" "}
-              <Link href="/legal/privacy" className="font-medium text-primary underline">privacy notice</Link>.
+              I agree to the <Link href="/legal/terms" target="_blank" className="font-medium text-primary underline">booking terms</Link> and{" "}
+              <Link href="/legal/refunds" target="_blank" className="font-medium text-primary underline">cancellation policy</Link>, and I&apos;ve read the{" "}
+              <Link href="/legal/privacy" target="_blank" className="font-medium text-primary underline">privacy notice</Link>.
             </Tick>
             <Tick checked={risk} onChange={setRisk}>
               I understand dodgeball is a physical sport with a risk of injury, I&apos;m fit to take part, and I&apos;ll tell the organiser about anything that
-              affects my safety. <Link href="/legal/participation" className="font-medium text-primary underline">Participation declaration</Link>
+              affects my safety. <Link href="/legal/participation" target="_blank" className="font-medium text-primary underline">Participation declaration</Link>
             </Tick>
             <Tick checked={news} onChange={setNews}>
               Send me club news and socials (optional, unsubscribe any time).
