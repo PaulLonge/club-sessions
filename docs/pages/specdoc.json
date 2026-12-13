@@ -1,0 +1,18 @@
+{
+  "coverage": {
+    "src": [
+      "src"
+    ],
+    "ignore": []
+  },
+  "rules": [
+    "CLAUDE.md",
+    "AGENTS.md"
+  ],
+  "areas": {
+    "app": "src/app",
+    "components": "src/components",
+    "lib": "src/lib",
+    "root": ""
+  }
+}
