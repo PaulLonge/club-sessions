@@ -43,3 +43,6 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# Work state stays on this machine: the repo is public
+.claude/STATE.md

@@ -9,7 +9,7 @@ player booking / block booking / cancellation / waitlist, refunds to card or acc
 - Rules live in `src/lib/store.ts` (`quote`, `checkout`, `cancelMyBooking`, `cancelOcc`); pages only display them.
 - Checks: `npm test` (eslint, tsc, specdoc check). Dev: `npm run dev -- -p 3217`.
 - Deploy: Vercel project `club-sessions` (Hobby; fine for a non-commercial demo, NOT for taking payments: see `docs/pages/going-live.md`).
-- Work-state: `.claude/STATE.md`.
+- Work-state: `.claude/STATE.md` (gitignored: this repo is public).
 
 <!-- specdoc:rules -->
 ## Design pages (specdoc)
